@@ -235,6 +235,65 @@ class KernelSafety(Fake):
         self.signature("7.0.0-100")
         self.assertIsNone(safety.write_block_reason())
 
+    FEDORA_KERNEL = "7.3.11-300.fc45.x86_64"
+    FEDORA_RELEASE = "Fedora release 45 (Forty Five)"
+    FEDORA_OS_RELEASE = ('ID=fedora\nVERSION_ID=45\n'
+                         'PRETTY_NAME="Fedora Linux 45 (KDE Plasma Desktop Edition)"')
+
+    def fedora_identity(self):
+        self.patch(sysfs, "ETC", self.root / "etc")
+        self.files(sysfs.ETC, {"fedora-release": self.FEDORA_RELEASE,
+                               "os-release": self.FEDORA_OS_RELEASE})
+
+    def test_verified_fedora_kernel(self):
+        self.fedora_identity()
+        (sysfs.PROC / "version_signature").unlink(missing_ok=True)
+        self.release.return_value = self.FEDORA_KERNEL
+        self.assertIsNone(safety.write_block_reason())
+
+    def test_fedora_allowlist_enables_profile_and_restore(self):
+        self.fedora_identity()
+        (sysfs.PROC / "version_signature").unlink(missing_ok=True)
+        self.release.return_value = self.FEDORA_KERNEL
+        code, _, err = self.run_cli("profile", "health")
+        self.assertEqual(code, 0, err)
+        self.assertEqual(firmware.current(), HEALTH)
+        code, _, err = self.run_cli("restore")
+        self.assertEqual(code, 0, err)
+        self.assertEqual(firmware.current(), AUTOMATIC)
+
+    def test_fedora_identity_is_required(self):
+        self.fedora_identity()
+        self.release.return_value = self.FEDORA_KERNEL
+        release_file = sysfs.ETC / "fedora-release"
+        os_release_file = sysfs.ETC / "os-release"
+        cases = (
+            (None, self.FEDORA_OS_RELEASE),
+            ("Fedora release 44 (Forty Four)", self.FEDORA_OS_RELEASE),
+            (self.FEDORA_RELEASE + " extra", self.FEDORA_OS_RELEASE),
+            (self.FEDORA_RELEASE, "ID=rhel\nVERSION_ID=45"),
+            (self.FEDORA_RELEASE, "ID=fedora\nVERSION_ID=44"),
+        )
+        for marker, os_release in cases:
+            with self.subTest(marker=marker, os_release=os_release):
+                release_file.unlink(missing_ok=True)
+                if marker is not None:
+                    release_file.write_text(marker + "\n")
+                os_release_file.write_text(os_release + "\n")
+                self.assertIsNotNone(safety.write_block_reason())
+
+    def test_fedora_unlisted_kernels_are_refused(self):
+        self.fedora_identity()
+        for release in ("7.3.10-300.fc45.x86_64",
+                        "7.3.11-300.fc45.x86_64.debug",
+                        "7.3.11-300.fc44.x86_64",
+                        "7.3.11-300.fc45.x86_64-custom",
+                        "7.3.11-300.fc45.aarch64",
+                        "7.4.0-1.fc45.x86_64"):
+            with self.subTest(release=release):
+                self.release.return_value = release
+                self.assertIsNotNone(safety.write_block_reason())
+
 
 class Writing(Fake):
     def test_profile_then_restore_keeps_the_first_original(self):

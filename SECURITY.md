@@ -11,6 +11,16 @@ Open a GitHub security advisory on the repository ("Security" tab, "Report a vul
 | 2.0.0 (tag `v2`) | released 2026-12-26; contains the fixes. Its write path is untested on real hardware |
 | v1 | **affected by the issues below**; upgrade |
 
+## Fedora 45 allowlist in this fork
+
+This fork additionally allows firmware writes on exactly
+`7.3.11-300.fc45.x86_64` when `/etc/fedora-release` identifies Fedora 45 and
+`/etc/os-release` has `ID=fedora` and `VERSION_ID=45`. The running kernel
+package contains the upstream 7.3.4 fix for CVE-2026-138829, and the installed
+`hp_bioscfg` module was checked to size an empty authentication token as 20
+bytes. Any other Fedora kernel, including a later update, remains blocked until
+reviewed.
+
 ## Known issues in v1
 
 `v1` changes a BIOS setting through the Linux `hp_bioscfg` driver. That driver has a 16-byte kernel heap overflow on writes made without a password ([CVE-2026-138829](https://www.cve.org/CVERecord?id=CVE-2026-138829); introduced in 6.6, fixed upstream in 6.6.163, 6.12.117, 6.18.63, 7.3.4 and 7.4, and in Ubuntu 7.0.0-45.45).

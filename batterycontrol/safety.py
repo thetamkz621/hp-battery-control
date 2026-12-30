@@ -16,6 +16,14 @@ from .sysfs import EXIT_BUSY, EXIT_PERMISSION, CliError, read
 _FIXED_UBUNTU = re.compile(r"7\.0\.0-(\d+)-generic")
 _FIRST_FIXED_ABI = 45
 
+# Fedora 45 kernels verified on this fork. This is deliberately an exact
+# allowlist: a kernel update returns to blocked_for_safety until reviewed.
+# 7.3.11-300.fc45.x86_64 includes the CVE-2026-138829 fix (upstream 7.3.4).
+# The Fedora package changelog contains Linux v7.3.4, and the installed
+# hp_bioscfg module sizes an empty authentication token as 20 bytes.
+_VERIFIED_FEDORA = frozenset({"7.3.11-300.fc45.x86_64"})
+_FEDORA_45_RELEASE = re.compile(r"Fedora release 45 \([^)]+\)")
+
 
 def kernel_release():
     return os.uname().release
@@ -24,6 +32,20 @@ def kernel_release():
 def ubuntu_signature():
     """Set by Ubuntu kernels only, e.g. 'Ubuntu 7.0.0-56.56-generic 7.0.14'."""
     return read(sysfs.PROC / "version_signature")
+
+
+def fedora_release():
+    """Content of /etc/fedora-release, used with the exact kernel allowlist."""
+    return read(sysfs.ETC / "fedora-release")
+
+
+def _os_release():
+    values = {}
+    for line in (read(sysfs.ETC / "os-release") or "").splitlines():
+        key, separator, value = line.partition("=")
+        if separator:
+            values[key] = value.strip("\"'")
+    return values
 
 
 def _verified(release):
@@ -37,6 +59,18 @@ def _verified(release):
             and re.fullmatch(rf"7\.0\.0-{abi}\.\d+-generic", signature[1]) is not None)
 
 
+def _verified_fedora(release):
+    if release not in _VERIFIED_FEDORA:
+        return False
+    # Require the complete Fedora 45 identity, not just a lookalike release
+    # string. This catches accidental cross-distro or custom kernel matches.
+    marker = fedora_release() or ""
+    os_release = _os_release()
+    return (_FEDORA_45_RELEASE.fullmatch(marker) is not None
+            and os_release.get("ID") == "fedora"
+            and os_release.get("VERSION_ID") == "45")
+
+
 def write_block_reason():
     """Why firmware writes are refused on this kernel, or None if they are allowed.
 
@@ -45,10 +79,11 @@ def write_block_reason():
     makes an unfixed kernel safe.
     """
     release = kernel_release()
-    if _verified(release):
+    if _verified(release) or _verified_fedora(release):
         return None
     return (f"kernel {release} is not known to be free of an hp_bioscfg heap overflow "
-            "(CVE-2026-138829). Only Ubuntu 7.0.0-45-generic or newer 7.0.0 kernels are verified.")
+            "(CVE-2026-138829). Only Ubuntu 7.0.0-45-generic or newer 7.0.0 kernels "
+            "and Fedora 45 kernel 7.3.11-300.fc45.x86_64 are verified.")
 
 
 def _root_owned(path):

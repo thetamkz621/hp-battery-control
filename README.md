@@ -68,7 +68,7 @@ Exit codes: 0 success, 1 failed, 2 usage, 3 unsupported or refused as unsafe, 4 
 ## Firmware safety
 
 - Only `Battery Health Manager` is written, with a value from a fixed list that the firmware also offers.
-- Writes are allowed only on **Ubuntu `7.0.0-45-generic` or newer 7.0.0 kernels**, because of a kernel heap overflow ([CVE-2026-138829](https://www.cve.org/CVERecord?id=CVE-2026-138829)). Every other kernel is refused, even if it may be fixed. There is no override.
+- Writes are allowed only on **Ubuntu `7.0.0-45-generic` or newer 7.0.0 kernels**, or on this fork's verified **Fedora 45 `7.3.11-300.fc45.x86_64`** kernel, because of a kernel heap overflow ([CVE-2026-138829](https://www.cve.org/CVERecord?id=CVE-2026-138829)). The Fedora rule requires matching `fedora-release` and `os-release` identities. Every other kernel is refused, even if it may be fixed. There is no override.
 - The original value is saved first; `restore` puts it back. BIOS setup (F10) is always the fallback.
 - A value read right after a write comes from the driver's cache. Only the check after a restart shows what the firmware kept.
 

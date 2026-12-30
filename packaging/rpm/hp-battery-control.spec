@@ -1,4 +1,5 @@
-# Not yet built or tested. Writing the profile is refused on Fedora and openSUSE kernels.
+# Not yet built or tested. This fork allowlists Fedora 45 kernel 7.3.11-300;
+# other Fedora and openSUSE kernels remain refused for firmware writes.
 Name:           hp-battery-control
 Version:        2.0.0
 Release:        1
